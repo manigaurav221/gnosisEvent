@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Radio, RefreshCw, Search, Trophy } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLeaderboardStream } from '../hooks/useLeaderboardStream';
+import { EmptyState, LoadingSkeleton } from '../components/StateViews';
+import { formatIST } from '../utils/formatters';
 
 export function LeaderboardPage() {
   const { team } = useAuth();
@@ -59,21 +61,17 @@ export function LeaderboardPage() {
           />
         </div>
         {updatedAt && (
-          <div className="font-mono text-xs text-zinc-500">
-            Updated:{' '}
-            {new Date(updatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
-          </div>
+          <div className="font-mono text-xs text-zinc-500">Updated: {formatIST(updatedAt)} IST</div>
         )}
       </div>
 
       {loading ? (
-        <div className="rounded-lg border border-zinc-800 bg-dossier p-8 text-center font-mono text-sm text-zinc-400">
-          Calculating standings...
-        </div>
+        <LoadingSkeleton rows={5} />
       ) : filtered.length === 0 ? (
-        <div className="rounded-lg border border-zinc-800 bg-dossier p-8 text-center font-mono text-sm text-zinc-400">
-          No teams found on the leaderboard yet.
-        </div>
+        <EmptyState
+          title="No Standings Yet"
+          description="No active teams match your filter or have registered yet."
+        />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-zinc-800 bg-dossier">
           <table className="w-full text-left border-collapse">

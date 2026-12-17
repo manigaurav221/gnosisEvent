@@ -4,6 +4,8 @@ import { CheckCircle2, Clock, FileText, Lock } from 'lucide-react';
 import type { PuzzleSummaryDTO } from '@raven/shared';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { EmptyState, ErrorBanner, LoadingSkeleton } from '../components/StateViews';
+import { formatISTDate } from '../utils/formatters';
 
 export function PuzzlesPage() {
   const { user, team, loading: authLoading } = useAuth();
@@ -29,8 +31,11 @@ export function PuzzlesPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-12 font-mono text-sm text-zinc-400">
-        Decrypting archive index...
+      <div className="mx-auto max-w-5xl px-4 py-10 space-y-6">
+        <div className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+          Decrypting archive index...
+        </div>
+        <LoadingSkeleton rows={4} />
       </div>
     );
   }
@@ -83,16 +88,13 @@ export function PuzzlesPage() {
         )}
       </div>
 
-      {error && (
-        <div className="rounded border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {error}
-        </div>
-      )}
+      {error && <ErrorBanner message={error} />}
 
       {puzzles.length === 0 ? (
-        <div className="rounded-lg border border-zinc-800 bg-dossier p-10 text-center font-mono text-sm text-zinc-400">
-          No case files have been released yet. Check back soon.
-        </div>
+        <EmptyState
+          title="No Case Files Released"
+          description="No puzzles are available yet. Check the event schedule or announcements for the next drop."
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {puzzles.map((p) => {
@@ -141,9 +143,7 @@ export function PuzzlesPage() {
 
                   {!p.isReleased && p.releaseAt && (
                     <span className="text-[11px] text-zinc-500">
-                      {new Date(p.releaseAt).toLocaleDateString('en-IN', {
-                        timeZone: 'Asia/Kolkata',
-                      })}
+                      {formatISTDate(p.releaseAt)} IST
                     </span>
                   )}
                 </div>

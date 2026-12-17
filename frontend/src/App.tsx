@@ -24,6 +24,20 @@ export function App() {
               <Route path="/puzzles/:slug" element={<PuzzleDetailPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/admin" element={<AdminPage />} />
+              <Route
+                path="*"
+                element={
+                  <div className="mx-auto max-w-lg px-4 py-20 text-center space-y-3">
+                    <div className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+                      Error 404
+                    </div>
+                    <h1 className="font-mono text-2xl font-bold text-white">Case File Not Found</h1>
+                    <p className="text-sm text-zinc-400">
+                      The requested archive record does not exist or has been redacted.
+                    </p>
+                  </div>
+                }
+              />
             </Routes>
           </main>
           <footer className="border-t border-zinc-800/80 py-6 text-center font-mono text-xs text-zinc-500">
