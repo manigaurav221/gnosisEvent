@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Feather, FolderLock, LogIn, LogOut, Trophy, Users } from 'lucide-react';
+import { Feather, FolderLock, LogIn, LogOut, Shield, Trophy, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export function Navbar() {
@@ -70,6 +70,12 @@ export function Navbar() {
             <Users className="h-4 w-4" />
             <span className="hidden sm:inline">{team ? team.name : 'Team'}</span>
           </NavLink>
+          {user?.role === 'admin' && (
+            <NavLink to="/admin" className={navLinkClass}>
+              <Shield className="h-4 w-4 text-amber-400" />
+              <span className="hidden sm:inline">Admin</span>
+            </NavLink>
+          )}
 
           {user ? (
             <button

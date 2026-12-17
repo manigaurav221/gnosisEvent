@@ -102,4 +102,46 @@ export const api = {
   getLeaderboard: () =>
     request<{ rankings: LeaderboardEntryDTO[]; updatedAt: string }>('/api/leaderboard'),
   getMyProgress: () => request<{ progress: TeamProgressDTO }>('/api/leaderboard/progress/me'),
+
+  // Admin
+  adminGetPuzzles: () => request<{ puzzles: any[] }>('/api/admin/puzzles'),
+  adminCreatePuzzle: (payload: Record<string, unknown>) =>
+    request<{ puzzle: any }>('/api/admin/puzzles', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminUpdatePuzzle: (id: string, payload: Record<string, unknown>) =>
+    request<{ puzzle: any }>(`/api/admin/puzzles/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  adminGetTeams: () => request<{ teams: any[] }>('/api/admin/teams'),
+  adminSetTeamStatus: (id: string, status: 'active' | 'disqualified') =>
+    request<{ team: any }>(`/api/admin/teams/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  adminAdjustScore: (teamId: string, delta: number, reason: string) =>
+    request<{ ok: boolean }>('/api/admin/scores/adjust', {
+      method: 'POST',
+      body: JSON.stringify({ teamId, delta, reason }),
+    }),
+  adminGetSubmissions: () =>
+    request<{ submissions: any[]; suspiciousTeams: any[] }>('/api/admin/submissions'),
+  adminCreateAnnouncement: (payload: {
+    title: string;
+    bodyMd: string;
+    category: string;
+    isPinned: boolean;
+  }) =>
+    request<{ announcement: any }>('/api/admin/announcements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminUpdateEvent: (payload: Record<string, unknown>) =>
+    request<{ ok: boolean }>('/api/admin/event', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  adminGetAuditLogs: () => request<{ logs: any[] }>('/api/admin/audit-logs'),
 };
