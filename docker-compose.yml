@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: raven_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: raven
+      POSTGRES_PASSWORD: raven_dev_password
+      POSTGRES_DB: raven_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - raven_pgdata:/var/lib/postgresql/data
+
+volumes:
+  raven_pgdata:
