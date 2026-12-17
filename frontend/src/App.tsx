@@ -6,6 +6,7 @@ import { LoginPage } from './pages/LoginPage';
 import { TeamPage } from './pages/TeamPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
 import { PuzzleDetailPage } from './pages/PuzzleDetailPage';
+import { LeaderboardPage } from './pages/LeaderboardPage';
 
 export function App() {
   return (
@@ -20,6 +21,7 @@ export function App() {
               <Route path="/team" element={<TeamPage />} />
               <Route path="/puzzles" element={<PuzzlesPage />} />
               <Route path="/puzzles/:slug" element={<PuzzleDetailPage />} />
+              <Route path="/leaderboard" element={<LeaderboardPage />} />
             </Routes>
           </main>
           <footer className="border-t border-zinc-800/80 py-6 text-center font-mono text-xs text-zinc-500">

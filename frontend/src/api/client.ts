@@ -1,10 +1,12 @@
 import type {
   EventStateDTO,
+  LeaderboardEntryDTO,
   PuzzleDetailDTO,
   PuzzleHintDTO,
   PuzzleSummaryDTO,
   SubmissionDTO,
   TeamDTO,
+  TeamProgressDTO,
   UserDTO,
 } from '@raven/shared';
 
@@ -97,4 +99,7 @@ export const api = {
     request<{ hint: PuzzleHintDTO; newlyUnlocked: boolean }>(`/api/hints/${hintId}/unlock`, {
       method: 'POST',
     }),
+  getLeaderboard: () =>
+    request<{ rankings: LeaderboardEntryDTO[]; updatedAt: string }>('/api/leaderboard'),
+  getMyProgress: () => request<{ progress: TeamProgressDTO }>('/api/leaderboard/progress/me'),
 };

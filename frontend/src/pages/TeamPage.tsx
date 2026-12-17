@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Copy, Check, LogOut, PlusCircle, UserPlus, Users } from 'lucide-react';
+import type { TeamProgressDTO } from '@raven/shared';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -8,9 +9,21 @@ export function TeamPage() {
   const { user, team, eventState, loading, refreshAuth } = useAuth();
   const [teamName, setTeamName] = useState('');
   const [inviteCode, setInviteCode] = useState('');
+  const [progress, setProgress] = useState<TeamProgressDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!team) {
+      setProgress(null);
+      return;
+    }
+    api
+      .getMyProgress()
+      .then((res) => setProgress(res.progress))
+      .catch(() => {});
+  }, [team]);
 
   if (loading) {
     return <div className="mx-auto max-w-3xl px-4 py-12 font-mono text-sm text-zinc-400">Loading...</div>;
@@ -118,6 +131,36 @@ export function TeamPage() {
               </button>
             </div>
           </div>
+
+          {progress && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded border border-zinc-800 bg-obsidian p-3">
+                <div className="font-mono text-[10px] uppercase text-zinc-500">Rank</div>
+                <div className="font-mono text-xl font-bold text-amber-400">
+                  {progress.rank ? `#${progress.rank}` : '—'}
+                </div>
+              </div>
+              <div className="rounded border border-zinc-800 bg-obsidian p-3">
+                <div className="font-mono text-[10px] uppercase text-zinc-500">Score</div>
+                <div className="font-mono text-xl font-bold text-sky-400">{progress.score}</div>
+              </div>
+              <div className="rounded border border-zinc-800 bg-obsidian p-3">
+                <div className="font-mono text-[10px] uppercase text-zinc-500">Solved</div>
+                <div className="font-mono text-xl font-bold text-emerald-400">
+                  {progress.solvedCount} / {progress.totalReleasedPuzzles}
+                </div>
+              </div>
+              <div className="rounded border border-zinc-800 bg-obsidian p-3">
+                <div className="font-mono text-[10px] uppercase text-zinc-500">Hints Used</div>
+                <div className="font-mono text-xl font-bold text-zinc-200">
+                  {progress.usedHintsCount}{' '}
+                  {progress.totalHintPenalty > 0 && (
+                    <span className="text-xs text-red-400">(-{progress.totalHintPenalty})</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2">
             <div className="font-mono text-xs uppercase text-zinc-400">Assigned Operatives</div>

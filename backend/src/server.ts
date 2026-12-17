@@ -12,6 +12,7 @@ import { teamsRouter } from './modules/teams/teams.routes.js';
 import { puzzlesRouter } from './modules/puzzles/puzzles.routes.js';
 import { assetsRouter } from './modules/assets/assets.routes.js';
 import { hintsRouter, submissionsRouter } from './modules/submissions/submissions.routes.js';
+import { leaderboardRouter } from './modules/leaderboard/leaderboard.routes.js';
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use('/api/puzzles', puzzlesRouter);
 app.use('/api/puzzles', submissionsRouter);
 app.use('/api/hints', hintsRouter);
 app.use('/api/assets', assetsRouter);
+app.use('/api/leaderboard', leaderboardRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error('[API Error]', err);

@@ -180,3 +180,22 @@ export interface SubmissionDTO {
   submittedBy: string;
   createdAt: string;
 }
+
+export interface LeaderboardEntryDTO {
+  rank: number;
+  teamId: string;
+  teamName: string;
+  score: number;
+  solveCount: number;
+  hintPenalty: number;
+  lastSolveAt: string | null;
+}
+
+export interface TeamProgressDTO {
+  rank: number | null;
+  score: number;
+  solvedCount: number;
+  totalReleasedPuzzles: number;
+  usedHintsCount: number;
+  totalHintPenalty: number;
+}
