@@ -12,7 +12,7 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string()
     .min(1)
-    .default('postgresql://raven:raven_dev_password@localhost:5432/raven_db'),
+    .default('postgresql://raven:raven_dev_password@localhost:5439/raven_db'),
   SESSION_SECRET: z.string().min(8).default('dev-session-secret-change-me'),
   ALLOWED_EMAIL_DOMAINS: z.string().default('college.edu,student.college.edu'),
   OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().default(10),
