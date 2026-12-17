@@ -127,3 +127,56 @@ export function normalizeAnswer(
   }
   return out;
 }
+
+/**
+ * Validates a submitted answer against accepted answers and validation mode.
+ */
+export function isAnswerMatch(
+  submitted: string,
+  secret: {
+    acceptedAnswersJson: string[];
+    caseSensitive: boolean;
+    stripSpaces: boolean;
+    validationMode: 'exact' | 'normalized' | 'regex';
+  }
+): boolean {
+  if (secret.validationMode === 'exact') {
+    const candidate = secret.caseSensitive ? submitted : submitted.toLowerCase();
+    return secret.acceptedAnswersJson.some((ans) =>
+      secret.caseSensitive ? ans === candidate : ans.toLowerCase() === candidate
+    );
+  }
+
+  if (secret.validationMode === 'regex') {
+    const flags = secret.caseSensitive ? '' : 'i';
+    const candidate = secret.stripSpaces ? submitted.trim().replace(/\s+/g, ' ') : submitted;
+    return secret.acceptedAnswersJson.some((pattern) => {
+      try {
+        return new RegExp(pattern, flags).test(candidate);
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  const normalizedCandidate = normalizeAnswer(submitted, {
+    caseSensitive: secret.caseSensitive,
+    stripSpaces: secret.stripSpaces,
+  });
+
+  return secret.acceptedAnswersJson.some(
+    (ans) =>
+      normalizeAnswer(ans, {
+        caseSensitive: secret.caseSensitive,
+        stripSpaces: secret.stripSpaces,
+      }) === normalizedCandidate
+  );
+}
+
+export interface SubmissionDTO {
+  id: string;
+  submittedText: string;
+  isCorrect: boolean;
+  submittedBy: string;
+  createdAt: string;
+}

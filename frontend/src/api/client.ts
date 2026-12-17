@@ -1,7 +1,9 @@
 import type {
   EventStateDTO,
   PuzzleDetailDTO,
+  PuzzleHintDTO,
   PuzzleSummaryDTO,
+  SubmissionDTO,
   TeamDTO,
   UserDTO,
 } from '@raven/shared';
@@ -79,4 +81,20 @@ export const api = {
     request<{ puzzle: PuzzleDetailDTO }>(`/api/puzzles/${encodeURIComponent(slugOrId)}`),
   getAssetUrl: (assetId: string) =>
     request<{ url: string; expiresInSeconds: number }>(`/api/assets/${assetId}/url`),
+  getPuzzleSubmissions: (puzzleId: string) =>
+    request<{ submissions: SubmissionDTO[] }>(`/api/puzzles/${puzzleId}/submissions`),
+  submitAnswer: (puzzleId: string, answer: string) =>
+    request<{
+      status: 'correct' | 'incorrect' | 'already_solved';
+      pointsAwarded?: number;
+      message: string;
+      submission?: SubmissionDTO;
+    }>(`/api/puzzles/${puzzleId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ answer }),
+    }),
+  unlockHint: (hintId: string) =>
+    request<{ hint: PuzzleHintDTO; newlyUnlocked: boolean }>(`/api/hints/${hintId}/unlock`, {
+      method: 'POST',
+    }),
 };

@@ -6,13 +6,15 @@ import {
   Download,
   FileText,
   HelpCircle,
+  History,
   Lock,
   Send,
   Volume2,
-  ZoomIn,
   X,
+  XCircle,
+  ZoomIn,
 } from 'lucide-react';
-import type { PuzzleAssetDTO, PuzzleDetailDTO } from '@raven/shared';
+import type { PuzzleAssetDTO, PuzzleDetailDTO, SubmissionDTO } from '@raven/shared';
 import { api, ApiError } from '../api/client';
 
 function AssetViewer({ asset }: { asset: PuzzleAssetDTO }) {
@@ -117,28 +119,90 @@ function AssetViewer({ asset }: { asset: PuzzleAssetDTO }) {
 export function PuzzleDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const [puzzle, setPuzzle] = useState<PuzzleDetailDTO | null>(null);
+  const [submissions, setSubmissions] = useState<SubmissionDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const [answer, setAnswer] = useState('');
-  const [submitNote, setSubmitNote] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
+  const [unlockingHintId, setUnlockingHintId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) return;
     setLoading(true);
     api
       .getPuzzle(slug)
-      .then((res) => setPuzzle(res.puzzle))
+      .then(async (res) => {
+        setPuzzle(res.puzzle);
+        const subRes = await api.getPuzzleSubmissions(res.puzzle.id).catch(() => ({
+          submissions: [],
+        }));
+        setSubmissions(subRes.submissions);
+      })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Unable to load puzzle.'))
       .finally(() => setLoading(false));
   }, [slug]);
 
-  const handleAnswerSubmit = (e: React.FormEvent) => {
+  const handleAnswerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!answer.trim()) return;
-    // Phase 4 will wire POST /api/puzzles/:id/submit
-    setSubmitNote(
-      'Answer validation endpoint will be connected in Phase 4 (Answer Validation & Scoring).'
-    );
+    if (!puzzle || !answer.trim() || submitting) return;
+
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await api.submitAnswer(puzzle.id, answer);
+      if (res.submission) {
+        setSubmissions((prev) => [res.submission!, ...prev]);
+      }
+      if (res.status === 'correct') {
+        setFeedback({ type: 'success', message: res.message });
+        setPuzzle({ ...puzzle, isSolved: true, solvedAt: new Date().toISOString() });
+        setAnswer('');
+      } else if (res.status === 'already_solved') {
+        setFeedback({ type: 'info', message: res.message });
+        setPuzzle({ ...puzzle, isSolved: true });
+      } else {
+        setFeedback({ type: 'error', message: res.message });
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof ApiError ? err.message : 'Submission failed.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUnlockHint = async (hintId: string, costPoints: number) => {
+    if (!puzzle || unlockingHintId) return;
+    if (
+      costPoints > 0 &&
+      !window.confirm(`Unlocking this hint will deduct ${costPoints} points from your team. Continue?`)
+    ) {
+      return;
+    }
+
+    setUnlockingHintId(hintId);
+    setFeedback(null);
+    try {
+      const res = await api.unlockHint(hintId);
+      setPuzzle({
+        ...puzzle,
+        hints: puzzle.hints.map((h) => (h.id === hintId ? res.hint : h)),
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof ApiError ? err.message : 'Failed to unlock hint.',
+      });
+    } finally {
+      setUnlockingHintId(null);
+    }
   };
 
   if (loading) {
@@ -232,29 +296,46 @@ export function PuzzleDetailPage() {
 
         {/* Single Unique Answer Textbox */}
         <form onSubmit={handleAnswerSubmit} className="border-t border-zinc-800 pt-6 space-y-3">
-          <label className="block font-mono text-xs uppercase tracking-widest text-zinc-400">
-            Enter Your Solution
-          </label>
+          <div className="flex items-center justify-between">
+            <label className="block font-mono text-xs uppercase tracking-widest text-zinc-400">
+              Enter Your Solution
+            </label>
+            {puzzle.maxAttempts !== null && (
+              <span className="font-mono text-[11px] text-zinc-500">
+                Attempts: {submissions.length} / {puzzle.maxAttempts}
+              </span>
+            )}
+          </div>
           <div className="flex flex-col sm:flex-row gap-3">
             <input
               type="text"
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
-              disabled={puzzle.isSolved}
+              disabled={puzzle.isSolved || submitting}
               placeholder={puzzle.isSolved ? 'Case file already solved' : 'Type your answer...'}
               className="flex-1 rounded border border-zinc-700 bg-obsidian px-4 py-2.5 font-mono text-sm text-white placeholder-zinc-600 focus:border-sky-500 focus:outline-none disabled:opacity-50"
             />
             <button
               type="submit"
-              disabled={puzzle.isSolved || !answer.trim()}
+              disabled={puzzle.isSolved || submitting || !answer.trim()}
               className="inline-flex items-center justify-center gap-2 rounded bg-sky-500 px-6 py-2.5 font-mono text-sm font-semibold text-obsidian hover:bg-sky-400 disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
-              Submit
+              {submitting ? 'Checking...' : 'Submit'}
             </button>
           </div>
-          {submitNote && (
-            <p className="font-mono text-xs text-amber-300">{submitNote}</p>
+          {feedback && (
+            <div
+              className={`rounded border px-3.5 py-2.5 font-mono text-xs ${
+                feedback.type === 'success'
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                  : feedback.type === 'info'
+                    ? 'border-sky-500/40 bg-sky-500/10 text-sky-300'
+                    : 'border-red-500/40 bg-red-500/10 text-red-300'
+              }`}
+            >
+              {feedback.message}
+            </div>
           )}
         </form>
       </div>
@@ -270,7 +351,7 @@ export function PuzzleDetailPage() {
             {puzzle.hints.map((h) => (
               <div
                 key={h.id}
-                className="rounded border border-zinc-800 bg-obsidian p-4 flex items-center justify-between gap-4"
+                className="rounded border border-zinc-800 bg-obsidian p-4 flex flex-wrap items-center justify-between gap-4"
               >
                 {h.isUnlocked && h.content ? (
                   <p className="text-sm text-zinc-200">{h.content}</p>
@@ -278,13 +359,47 @@ export function PuzzleDetailPage() {
                   <>
                     <div className="flex items-center gap-2 font-mono text-xs text-zinc-400">
                       <Lock className="h-3.5 w-3.5" />
-                      Hint #{h.sortOrder} {h.costPoints > 0 ? `(-${h.costPoints} pts)` : '(Free)'}
+                      Hint #{h.sortOrder}{' '}
+                      {h.costPoints > 0 ? `(-${h.costPoints} pts)` : '(Free)'}
                     </div>
-                    <span className="font-mono text-[11px] text-zinc-500">
-                      Unlocking available in Phase 4
-                    </span>
+                    <button
+                      type="button"
+                      disabled={unlockingHintId === h.id}
+                      onClick={() => handleUnlockHint(h.id, h.costPoints)}
+                      className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 font-mono text-xs text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
+                    >
+                      {unlockingHintId === h.id ? 'Unlocking...' : 'Unlock Hint'}
+                    </button>
                   </>
                 )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Team Submission History */}
+      {submissions.length > 0 && (
+        <div className="rounded-lg border border-zinc-800 bg-dossier p-6 space-y-4">
+          <div className="flex items-center gap-2 font-mono text-sm font-bold uppercase tracking-wider text-zinc-200">
+            <History className="h-4 w-4 text-sky-400" />
+            Team Submission History
+          </div>
+          <div className="divide-y divide-zinc-800 rounded border border-zinc-800 bg-obsidian">
+            {submissions.map((s) => (
+              <div key={s.id} className="flex items-center justify-between gap-4 px-4 py-2.5 text-xs">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {s.isCorrect ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  ) : (
+                    <XCircle className="h-4 w-4 shrink-0 text-red-400" />
+                  )}
+                  <span className="font-mono text-zinc-200 truncate">{s.submittedText}</span>
+                </div>
+                <div className="shrink-0 font-mono text-zinc-500">
+                  {s.submittedBy} ·{' '}
+                  {new Date(s.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                </div>
               </div>
             ))}
           </div>
