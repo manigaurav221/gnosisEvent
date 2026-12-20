@@ -2,12 +2,13 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
-import { requestOtpSchema, verifyOtpSchema } from '@raven/shared';
+import { loginSchema, registerSchema, requestOtpSchema, verifyOtpSchema } from '@raven/shared';
 import { env } from '../../config/env.js';
 import { db } from '../../db/index.js';
 import { emailOtps, sessions, users } from '../../db/schema.js';
 import { hashSessionToken, requireAuth, SESSION_COOKIE_NAME } from '../../middleware/auth.js';
 import { sendOtpEmail } from '../../services/email.js';
+import { hashPassword, verifyPassword } from '../../services/password.js';
 
 export const authRouter = Router();
 
@@ -181,6 +182,121 @@ authRouter.post('/verify-otp', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many authentication attempts. Please wait a few minutes.' },
+});
+
+async function issueSession(
+  res: import('express').Response,
+  user: typeof users.$inferSelect
+) {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = hashSessionToken(rawToken);
+  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+
+  await db.insert(sessions).values({
+    id: tokenHash,
+    userId: user.id,
+    expiresAt,
+  });
+
+  res.cookie(SESSION_COOKIE_NAME, rawToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.NODE_ENV === 'production',
+    expires: expiresAt,
+    path: '/',
+  });
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    isVerified: user.isVerified,
+  };
+}
+
+authRouter.post('/register', authLimiter, async (req, res, next) => {
+  try {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid registration data' });
+      return;
+    }
+
+    const { name, email, password } = parsed.data;
+    if (!isAllowedCollegeEmail(email)) {
+      res.status(400).json({
+        error: `Please use an authorised college email (${env.allowedDomains.join(', ')})`,
+      });
+      return;
+    }
+
+    const [existing] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+
+    if (existing) {
+      res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
+      return;
+    }
+
+    const passwordHash = hashPassword(password);
+    const [user] = await db
+      .insert(users)
+      .values({
+        email,
+        name,
+        passwordHash,
+        role: 'participant',
+        isVerified: true,
+      })
+      .returning();
+
+    const userDto = await issueSession(res, user);
+    res.status(201).json({ user: userDto });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/login', authLimiter, async (req, res, next) => {
+  try {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid credentials' });
+      return;
+    }
+
+    const { email, password } = parsed.data;
+    const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+    if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    const userDto = await issueSession(res, user);
+    res.json({ user: userDto });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.all('/google', (_req, res) => {
+  res.status(501).json({
+    error: 'Continue with Google is integrated and will be enabled once OAuth credentials are configured.',
+    code: 'GOOGLE_AUTH_NOT_CONFIGURED',
+  });
 });
 
 authRouter.post('/logout', async (req, res, next) => {

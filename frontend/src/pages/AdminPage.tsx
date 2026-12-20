@@ -214,64 +214,131 @@ export function AdminPage() {
         <div className="grid gap-6 lg:grid-cols-2">
           <form
             onSubmit={handleCreatePuzzle}
-            className="rounded-lg border border-zinc-800 bg-dossier p-5 space-y-3"
+            className="rounded-lg border border-zinc-800 bg-dossier p-5 space-y-4"
           >
-            <h2 className="font-mono text-sm font-bold uppercase text-white">Create Puzzle</h2>
+            <div>
+              <h2 className="font-mono text-sm font-bold uppercase text-white">Create Puzzle</h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Add a new question to the quiz. Answer keys are stored privately and never sent to participants.
+              </p>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                  URL Slug
+                </label>
+                <input
+                  required
+                  value={slug}
+                  onChange={(e) => setSlug(e.target.value)}
+                  placeholder="e.g. demo-q6-ocean"
+                  className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+                />
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Unique URL identifier (/puzzles/slug). Lowercase letters, numbers, hyphens.
+                </p>
+              </div>
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                  Case Code
+                </label>
+                <input
+                  required
+                  value={caseCode}
+                  onChange={(e) => setCaseCode(e.target.value)}
+                  placeholder="e.g. CASE-06"
+                  className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+                />
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Short dossier label shown on the puzzle card and header.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                Puzzle Title
+              </label>
               <input
                 required
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                placeholder="slug (e.g. raven-03)"
-                className="rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Question 6: Deepest Ocean"
+                className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
               />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Display name shown to teams once the puzzle is published.
+              </p>
+            </div>
+
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                Question Prompt (Markdown)
+              </label>
+              <textarea
+                required
+                rows={4}
+                value={descriptionMd}
+                onChange={(e) => setDescriptionMd(e.target.value)}
+                placeholder="Write the quiz question, clues, or cipher text here..."
+                className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+              />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Main puzzle body shown on the case file page. Supports basic Markdown.
+              </p>
+            </div>
+
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                Accepted Answers
+              </label>
               <input
                 required
-                value={caseCode}
-                onChange={(e) => setCaseCode(e.target.value)}
-                placeholder="CASE-003"
-                className="rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+                placeholder="e.g. pacific, pacific ocean"
+                className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
               />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Comma-separated valid answers. Matching is case-insensitive and ignores extra spaces.
+              </p>
             </div>
-            <input
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Puzzle Title"
-              className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
-            />
-            <textarea
-              required
-              rows={4}
-              value={descriptionMd}
-              onChange={(e) => setDescriptionMd(e.target.value)}
-              placeholder="Puzzle prompt (Markdown supported)..."
-              className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
-            />
-            <input
-              required
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Accepted answers (comma-separated)"
-              className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
-            />
+
             <div className="grid grid-cols-2 gap-3">
-              <input
-                type="number"
-                value={points}
-                onChange={(e) => setPoints(Number(e.target.value))}
-                className="rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
-              />
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as any)}
-                className="rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
-              >
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-                <option value="scheduled">Scheduled</option>
-              </select>
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                  Points
+                </label>
+                <input
+                  type="number"
+                  value={points}
+                  onChange={(e) => setPoints(Number(e.target.value))}
+                  className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+                />
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Score awarded to a team on its first correct solve.
+                </p>
+              </div>
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                  Visibility Status
+                </label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as any)}
+                  className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+                >
+                  <option value="draft">Draft (hidden from players)</option>
+                  <option value="published">Published (live immediately)</option>
+                  <option value="scheduled">Scheduled (locked teaser)</option>
+                </select>
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Set to Published so participants can open and solve it right away.
+                </p>
+              </div>
             </div>
+
             <button
               type="submit"
               className="w-full rounded bg-sky-500 py-2 font-mono text-xs font-bold text-obsidian hover:bg-sky-400"
@@ -317,37 +384,60 @@ export function AdminPage() {
         <div className="grid gap-6 lg:grid-cols-3">
           <form
             onSubmit={handleAdjustScore}
-            className="rounded-lg border border-zinc-800 bg-dossier p-5 space-y-3 h-fit"
+            className="rounded-lg border border-zinc-800 bg-dossier p-5 space-y-4 h-fit"
           >
-            <h2 className="font-mono text-sm font-bold uppercase text-white">Adjust Team Score</h2>
-            <select
-              required
-              value={adjTeamId}
-              onChange={(e) => setAdjTeamId(e.target.value)}
-              className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
-            >
-              <option value="">Select team...</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              required
-              value={adjDelta}
-              onChange={(e) => setAdjDelta(Number(e.target.value))}
-              placeholder="Points delta (e.g. 50 or -20)"
-              className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
-            />
-            <input
-              required
-              value={adjReason}
-              onChange={(e) => setAdjReason(e.target.value)}
-              placeholder="Reason (logged in audit trail)"
-              className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
-            />
+            <div>
+              <h2 className="font-mono text-sm font-bold uppercase text-white">Adjust Team Score</h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Award bonus points or apply penalties. Every change is recorded in the Audit Logs.
+              </p>
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                Target Team
+              </label>
+              <select
+                required
+                value={adjTeamId}
+                onChange={(e) => setAdjTeamId(e.target.value)}
+                className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+              >
+                <option value="">Select team...</option>
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                Points Delta
+              </label>
+              <input
+                type="number"
+                required
+                value={adjDelta}
+                onChange={(e) => setAdjDelta(Number(e.target.value))}
+                placeholder="e.g. 50 or -20"
+                className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+              />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Positive adds points; negative deducts points.
+              </p>
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                Reason
+              </label>
+              <input
+                required
+                value={adjReason}
+                onChange={(e) => setAdjReason(e.target.value)}
+                placeholder="e.g. Bonus for fastest solve / Rule penalty"
+                className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
+              />
+            </div>
             <button
               type="submit"
               className="w-full rounded bg-amber-500 py-2 font-mono text-xs font-bold text-obsidian hover:bg-amber-400"
@@ -436,24 +526,39 @@ export function AdminPage() {
           onSubmit={handleCreateAnnouncement}
           className="max-w-xl rounded-lg border border-zinc-800 bg-dossier p-6 space-y-4"
         >
-          <h2 className="font-mono text-sm font-bold uppercase text-white">
-            Publish Announcement
-          </h2>
-          <input
-            required
-            value={annTitle}
-            onChange={(e) => setAnnTitle(e.target.value)}
-            placeholder="Announcement Title"
-            className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-sm text-white"
-          />
-          <textarea
-            required
-            rows={4}
-            value={annBody}
-            onChange={(e) => setAnnBody(e.target.value)}
-            placeholder="Message body..."
-            className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-sm text-white"
-          />
+          <div>
+            <h2 className="font-mono text-sm font-bold uppercase text-white">
+              Publish Announcement
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Broadcast updates, new quiz releases, or rule clarifications to the Dashboard.
+            </p>
+          </div>
+          <div>
+            <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+              Announcement Title
+            </label>
+            <input
+              required
+              value={annTitle}
+              onChange={(e) => setAnnTitle(e.target.value)}
+              placeholder="e.g. Round 2 Case Files Released"
+              className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-sm text-white"
+            />
+          </div>
+          <div>
+            <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+              Message Body
+            </label>
+            <textarea
+              required
+              rows={4}
+              value={annBody}
+              onChange={(e) => setAnnBody(e.target.value)}
+              placeholder="Write the full announcement message for participants..."
+              className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-sm text-white"
+            />
+          </div>
           <button
             type="submit"
             className="rounded bg-sky-500 px-5 py-2 font-mono text-xs font-bold text-obsidian hover:bg-sky-400"

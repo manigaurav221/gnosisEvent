@@ -1,6 +1,7 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
+import { LoadingSkeleton } from './components/StateViews';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { TeamPage } from './pages/TeamPage';
@@ -8,6 +9,33 @@ import { PuzzlesPage } from './pages/PuzzlesPage';
 import { PuzzleDetailPage } from './pages/PuzzleDetailPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { AdminPage } from './pages/AdminPage';
+
+function HomeOrLogin() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <LoadingSkeleton rows={2} />
+      </div>
+    );
+  }
+  return user ? <LandingPage /> : <LoginPage />;
+}
+
+function RequireAuthRoute({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <LoadingSkeleton rows={2} />
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+}
 
 export function App() {
   return (
@@ -17,13 +45,48 @@ export function App() {
           <Navbar />
           <main className="flex-1">
             <Routes>
-              <Route path="/" element={<LandingPage />} />
+              <Route path="/" element={<HomeOrLogin />} />
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/team" element={<TeamPage />} />
-              <Route path="/puzzles" element={<PuzzlesPage />} />
-              <Route path="/puzzles/:slug" element={<PuzzleDetailPage />} />
-              <Route path="/leaderboard" element={<LeaderboardPage />} />
-              <Route path="/admin" element={<AdminPage />} />
+              <Route
+                path="/team"
+                element={
+                  <RequireAuthRoute>
+                    <TeamPage />
+                  </RequireAuthRoute>
+                }
+              />
+              <Route
+                path="/puzzles"
+                element={
+                  <RequireAuthRoute>
+                    <PuzzlesPage />
+                  </RequireAuthRoute>
+                }
+              />
+              <Route
+                path="/puzzles/:slug"
+                element={
+                  <RequireAuthRoute>
+                    <PuzzleDetailPage />
+                  </RequireAuthRoute>
+                }
+              />
+              <Route
+                path="/leaderboard"
+                element={
+                  <RequireAuthRoute>
+                    <LeaderboardPage />
+                  </RequireAuthRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RequireAuthRoute>
+                    <AdminPage />
+                  </RequireAuthRoute>
+                }
+              />
               <Route
                 path="*"
                 element={
