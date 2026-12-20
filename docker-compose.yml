@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: raven_dev_password
       POSTGRES_DB: raven_db
     ports:
-      - "5432:5432"
+      - "5439:5432"
     volumes:
       - raven_pgdata:/var/lib/postgresql/data
 
