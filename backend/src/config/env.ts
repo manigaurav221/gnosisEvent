@@ -14,8 +14,10 @@ const envSchema = z.object({
     .min(1)
     .default('postgresql://raven:raven_dev_password@localhost:5439/raven_db'),
   SESSION_SECRET: z.string().min(8).default('dev-session-secret-change-me'),
-  ALLOWED_EMAIL_DOMAINS: z.string().default('college.edu,student.college.edu'),
+  ALLOWED_EMAIL_DOMAINS: z.string().default('mnnit.ac.in'),
   OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().default(10),
+  ADMIN_EMAIL: z.string().email().default('admin@mnnit.ac.in'),
+  ADMIN_PASSWORD: z.string().min(6).default('Admin@1234'),
   SMTP_HOST: z.string().optional().default(''),
   SMTP_PORT: z.coerce.number().default(587),
   SMTP_USER: z.string().optional().default(''),

@@ -55,26 +55,30 @@ export function Navbar() {
         </div>
 
         <nav className="flex items-center gap-1 sm:gap-2">
-          <NavLink to="/" end className={navLinkClass}>
-            Briefing
-          </NavLink>
-          <NavLink to="/puzzles" className={navLinkClass}>
-            <FolderLock className="h-4 w-4" />
-            <span className="hidden sm:inline">Case Files</span>
-          </NavLink>
-          <NavLink to="/leaderboard" className={navLinkClass}>
-            <Trophy className="h-4 w-4" />
-            <span className="hidden sm:inline">Leaderboard</span>
-          </NavLink>
-          <NavLink to="/team" className={navLinkClass}>
-            <Users className="h-4 w-4" />
-            <span className="hidden sm:inline">{team ? team.name : 'Team'}</span>
-          </NavLink>
-          {user?.role === 'admin' && (
-            <NavLink to="/admin" className={navLinkClass}>
-              <Shield className="h-4 w-4 text-amber-400" />
-              <span className="hidden sm:inline">Admin</span>
-            </NavLink>
+          {user && (
+            <>
+              <NavLink to="/" end className={navLinkClass}>
+                Dashboard
+              </NavLink>
+              <NavLink to="/puzzles" className={navLinkClass}>
+                <FolderLock className="h-4 w-4" />
+                <span className="hidden sm:inline">Case Files</span>
+              </NavLink>
+              <NavLink to="/leaderboard" className={navLinkClass}>
+                <Trophy className="h-4 w-4" />
+                <span className="hidden sm:inline">Leaderboard</span>
+              </NavLink>
+              <NavLink to="/team" className={navLinkClass}>
+                <Users className="h-4 w-4" />
+                <span className="hidden sm:inline">{team ? team.name : 'Team'}</span>
+              </NavLink>
+              {user.role === 'admin' && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  <Shield className="h-4 w-4 text-amber-400" />
+                  <span className="hidden sm:inline">Admin</span>
+                </NavLink>
+              )}
+            </>
           )}
 
           {user ? (

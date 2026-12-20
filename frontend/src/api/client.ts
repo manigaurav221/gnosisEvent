@@ -49,6 +49,20 @@ export const api = {
       }>;
     }>('/api/event/announcements'),
 
+  register: (name: string, email: string, password: string) =>
+    request<{ user: UserDTO }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    }),
+  login: (email: string, password: string) =>
+    request<{ user: UserDTO }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  continueWithGoogle: () =>
+    request<{ url?: string; error?: string }>('/api/auth/google', {
+      method: 'POST',
+    }),
   requestOtp: (email: string) =>
     request<{ message: string; expiresInMinutes: number }>('/api/auth/request-otp', {
       method: 'POST',
