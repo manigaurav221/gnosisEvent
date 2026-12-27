@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from '../config/env.js';
 
@@ -53,6 +53,31 @@ export function verifyLocalAssetToken(assetId: string, exp: number, sig: string)
   const expBuf = Buffer.from(expected);
   if (sigBuf.length !== expBuf.length) return false;
   return crypto.timingSafeEqual(sigBuf, expBuf);
+}
+
+export async function saveAssetFile(
+  r2Key: string,
+  buffer: Buffer,
+  mimeType: string
+): Promise<void> {
+  if (s3Client) {
+    await s3Client.send(
+      new PutObjectCommand({
+        Bucket: env.R2_BUCKET_NAME,
+        Key: r2Key,
+        Body: buffer,
+        ContentType: mimeType,
+      })
+    );
+    return;
+  }
+
+  const safePath = path.resolve(LOCAL_UPLOAD_DIR, r2Key);
+  if (!safePath.startsWith(LOCAL_UPLOAD_DIR)) {
+    throw new Error('Invalid asset path');
+  }
+  await fs.mkdir(path.dirname(safePath), { recursive: true });
+  await fs.writeFile(safePath, buffer);
 }
 
 export async function readLocalAssetFile(r2Key: string): Promise<Buffer> {
