@@ -13,9 +13,42 @@ function isPuzzleReleased(puzzle: { status: string; releaseAt: Date | null }, no
   return puzzle.releaseAt <= now;
 }
 
+export async function getCurrentActivePuzzleId(
+  teamId: string | undefined,
+  now = new Date()
+): Promise<string | null> {
+  const releasedRows = await db
+    .select({
+      id: puzzles.id,
+      status: puzzles.status,
+      releaseAt: puzzles.releaseAt,
+      prerequisitePuzzleId: puzzles.prerequisitePuzzleId,
+    })
+    .from(puzzles)
+    .where(eq(puzzles.status, 'published'))
+    .orderBy(asc(puzzles.sortOrder), asc(puzzles.releaseAt));
+
+  const teamSolves = teamId
+    ? await db
+        .select({ puzzleId: solves.puzzleId })
+        .from(solves)
+        .where(eq(solves.teamId, teamId))
+    : [];
+  const solveSet = new Set(teamSolves.map((s) => s.puzzleId));
+
+  for (const p of releasedRows) {
+    if (!isPuzzleReleased(p, now)) continue;
+    if (solveSet.has(p.id)) continue;
+    if (p.prerequisitePuzzleId && !solveSet.has(p.prerequisitePuzzleId)) continue;
+    return p.id;
+  }
+  return null;
+}
+
 puzzlesRouter.get('/', requireAuth, async (req, res, next) => {
   try {
     const now = new Date();
+    const isAdmin = req.user!.role === 'admin';
     const visibleRows = await db
       .select({
         id: puzzles.id,
@@ -43,6 +76,30 @@ puzzlesRouter.get('/', requireAuth, async (req, res, next) => {
       : [];
 
     const solveMap = new Map(teamSolves.map((s) => [s.puzzleId, s.solvedAt]));
+
+    if (!isAdmin) {
+      const currentPuzzleId = await getCurrentActivePuzzleId(req.team?.id, now);
+      const activeRow = visibleRows.find((p) => p.id === currentPuzzleId);
+      const result: PuzzleSummaryDTO[] = activeRow
+        ? [
+            {
+              id: activeRow.id,
+              slug: activeRow.slug,
+              title: activeRow.title,
+              caseCode: activeRow.caseCode,
+              points: activeRow.points,
+              status: 'published',
+              releaseAt: activeRow.releaseAt ? activeRow.releaseAt.toISOString() : null,
+              isReleased: true,
+              isLocked: false,
+              isSolved: false,
+              solvedAt: null,
+            },
+          ]
+        : [];
+      res.json({ puzzles: result });
+      return;
+    }
 
     const result: PuzzleSummaryDTO[] = visibleRows.map((p) => {
       const released = isPuzzleReleased(p, now);
@@ -112,6 +169,16 @@ puzzlesRouter.get('/:slugOrId', requireAuth, async (req, res, next) => {
 
       if (!prereqSolve) {
         res.status(403).json({ error: 'Solve the prerequisite puzzle to unlock this case file.' });
+        return;
+      }
+    }
+
+    if (!isAdmin && req.team) {
+      const currentPuzzleId = await getCurrentActivePuzzleId(req.team.id, now);
+      if (puzzle.id !== currentPuzzleId) {
+        res.status(403).json({
+          error: 'Only your current active question is accessible.',
+        });
         return;
       }
     }

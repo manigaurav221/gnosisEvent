@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -116,8 +116,31 @@ function AssetViewer({ asset }: { asset: PuzzleAssetDTO }) {
   );
 }
 
+function DescriptionWithImages({ text }: { text: string }) {
+  const parts = text.split(/(!\[[^\]]*\]\([^)]+\))/g);
+  return (
+    <div className="prose prose-invert max-w-none whitespace-pre-wrap text-zinc-200 leading-relaxed font-sans space-y-3">
+      {parts.map((part, idx) => {
+        const match = part.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+        if (match) {
+          return (
+            <img
+              key={idx}
+              src={match[2]}
+              alt={match[1] || 'Question exhibit'}
+              className="max-h-[420px] rounded border border-zinc-800 bg-obsidian object-contain my-3"
+            />
+          );
+        }
+        return <span key={idx}>{part}</span>;
+      })}
+    </div>
+  );
+}
+
 export function PuzzleDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
   const [puzzle, setPuzzle] = useState<PuzzleDetailDTO | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionDTO[]>([]);
   const [loading, setLoading] = useState(true);
@@ -129,11 +152,16 @@ export function PuzzleDetailPage() {
     type: 'success' | 'error' | 'info';
     message: string;
   } | null>(null);
+  const [breatherSeconds, setBreatherSeconds] = useState<number | null>(null);
   const [unlockingHintId, setUnlockingHintId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) return;
     setLoading(true);
+    setError(null);
+    setFeedback(null);
+    setBreatherSeconds(null);
+    setAnswer('');
     api
       .getPuzzle(slug)
       .then(async (res) => {
@@ -146,6 +174,28 @@ export function PuzzleDetailPage() {
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Unable to load puzzle.'))
       .finally(() => setLoading(false));
   }, [slug]);
+
+  useEffect(() => {
+    if (breatherSeconds === null) return;
+    if (breatherSeconds <= 0) {
+      api
+        .getPuzzles()
+        .then((res) => {
+          if (res.puzzles.length > 0) {
+            navigate(`/puzzles/${res.puzzles[0].slug}`, { replace: true });
+          } else {
+            navigate('/puzzles', { replace: true });
+          }
+        })
+        .catch(() => navigate('/puzzles', { replace: true }));
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setBreatherSeconds((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [breatherSeconds, navigate]);
 
   const handleAnswerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,6 +212,7 @@ export function PuzzleDetailPage() {
         setFeedback({ type: 'success', message: res.message });
         setPuzzle({ ...puzzle, isSolved: true, solvedAt: new Date().toISOString() });
         setAnswer('');
+        setBreatherSeconds(10);
       } else if (res.status === 'already_solved') {
         setFeedback({ type: 'info', message: res.message });
         setPuzzle({ ...puzzle, isSolved: true });
@@ -268,9 +319,7 @@ export function PuzzleDetailPage() {
 
         {/* Description & Instructions */}
         <div className="space-y-4">
-          <div className="prose prose-invert max-w-none whitespace-pre-wrap text-zinc-200 leading-relaxed font-sans">
-            {puzzle.descriptionMd}
-          </div>
+          <DescriptionWithImages text={puzzle.descriptionMd} />
 
           {puzzle.instructionsMd && (
             <div className="rounded border border-zinc-800 bg-obsidian/70 px-4 py-3 font-mono text-xs text-zinc-400">
@@ -324,7 +373,19 @@ export function PuzzleDetailPage() {
               {submitting ? 'Checking...' : 'Submit'}
             </button>
           </div>
-          {feedback && (
+          {breatherSeconds !== null && (
+            <div className="rounded-lg border border-emerald-500/50 bg-emerald-500/15 p-4 text-center space-y-1">
+              <div className="font-mono text-sm font-bold text-emerald-300">
+                ANSWER CORRECT!
+              </div>
+              <div className="font-mono text-xs text-emerald-200">
+                Advancing to the next case file in{' '}
+                <span className="font-bold text-white">{breatherSeconds}s</span>...
+              </div>
+            </div>
+          )}
+
+          {feedback && breatherSeconds === null && (
             <div
               className={`rounded border px-3.5 py-2.5 font-mono text-xs ${
                 feedback.type === 'success'

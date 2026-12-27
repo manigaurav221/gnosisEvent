@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { puzzleAssets, puzzles, solves } from '../../db/schema.js';
+import { getCurrentActivePuzzleId } from '../puzzles/puzzles.routes.js';
 import { requireAuth } from '../../middleware/auth.js';
 import {
   getProtectedAssetUrl,
@@ -55,6 +56,14 @@ assetsRouter.get('/:assetId/url', requireAuth, async (req, res, next) => {
 
       if (!prereqSolve) {
         res.status(403).json({ error: 'Prerequisite puzzle must be solved first.' });
+        return;
+      }
+    }
+
+    if (!isAdmin && req.team) {
+      const currentPuzzleId = await getCurrentActivePuzzleId(req.team.id, now);
+      if (row.puzzleId !== currentPuzzleId) {
+        res.status(403).json({ error: 'Asset belongs to an inactive puzzle.' });
         return;
       }
     }

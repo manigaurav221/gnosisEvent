@@ -24,6 +24,7 @@ export function AdminPage() {
   const [descriptionMd, setDescriptionMd] = useState('');
   const [answer, setAnswer] = useState('');
   const [status, setStatus] = useState<'draft' | 'published' | 'scheduled'>('published');
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   // Score adjust form
   const [adjTeamId, setAdjTeamId] = useState('');
@@ -67,12 +68,20 @@ export function AdminPage() {
     );
   }
 
+  const readFileAsBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.onerror = () => reject(new Error('Failed to read file'));
+      reader.readAsDataURL(file);
+    });
+
   const handleCreatePuzzle = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
     setMsg(null);
     try {
-      await api.adminCreatePuzzle({
+      const created = await api.adminCreatePuzzle({
         slug,
         title,
         caseCode,
@@ -81,14 +90,41 @@ export function AdminPage() {
         status,
         acceptedAnswers: answer.split(',').map((a) => a.trim()).filter(Boolean),
       });
+      if (imageFile && created.puzzle?.id) {
+        const dataBase64 = await readFileAsBase64(imageFile);
+        await api.adminUploadAsset(created.puzzle.id, {
+          filename: imageFile.name,
+          mimeType: imageFile.type || 'application/octet-stream',
+          dataBase64,
+        });
+      }
       setMsg(`Puzzle "${title}" created.`);
       setSlug('');
       setTitle('');
       setDescriptionMd('');
       setAnswer('');
+      setImageFile(null);
       loadData();
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : 'Failed to create puzzle.');
+    }
+  };
+
+  const handleUploadAssetToPuzzle = async (puzzleId: string, file: File | null) => {
+    if (!file) return;
+    setErr(null);
+    setMsg(null);
+    try {
+      const dataBase64 = await readFileAsBase64(file);
+      await api.adminUploadAsset(puzzleId, {
+        filename: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        dataBase64,
+      });
+      setMsg(`Uploaded "${file.name}" to puzzle.`);
+      loadData();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Failed to upload asset.');
     }
   };
 
@@ -339,6 +375,21 @@ export function AdminPage() {
               </div>
             </div>
 
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                Question Image / Exhibit (Optional)
+              </label>
+              <input
+                type="file"
+                accept="image/*,application/pdf,audio/*"
+                onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-zinc-300 file:mr-3 file:rounded file:border-0 file:bg-zinc-800 file:px-2.5 file:py-1 file:font-mono file:text-xs file:text-sky-300"
+              />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Attach an image (PNG, JPG, WebP), PDF, or audio file to display inside the question.
+              </p>
+            </div>
+
             <button
               type="submit"
               className="w-full rounded bg-sky-500 py-2 font-mono text-xs font-bold text-obsidian hover:bg-sky-400"
@@ -355,24 +406,57 @@ export function AdminPage() {
               {puzzles.map((p) => (
                 <div
                   key={p.id}
-                  className="rounded border border-zinc-800 bg-dossier p-4 flex items-center justify-between gap-3"
+                  className="rounded border border-zinc-800 bg-dossier p-4 space-y-2.5"
                 >
-                  <div>
-                    <div className="font-mono text-sm font-bold text-white">{p.title}</div>
-                    <div className="font-mono text-xs text-zinc-500">
-                      {p.caseCode} · {p.points} pts · {p.slug}
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-mono text-sm font-bold text-white">{p.title}</div>
+                      <div className="font-mono text-xs text-zinc-500">
+                        {p.caseCode} · {p.points} pts · {p.slug}
+                      </div>
                     </div>
+                    <select
+                      value={p.status}
+                      onChange={(e) => handleStatusChange(p.id, e.target.value)}
+                      className="rounded border border-zinc-700 bg-obsidian px-2 py-1 font-mono text-xs text-zinc-200"
+                    >
+                      <option value="draft">draft</option>
+                      <option value="scheduled">scheduled</option>
+                      <option value="published">published</option>
+                      <option value="archived">archived</option>
+                    </select>
                   </div>
-                  <select
-                    value={p.status}
-                    onChange={(e) => handleStatusChange(p.id, e.target.value)}
-                    className="rounded border border-zinc-700 bg-obsidian px-2 py-1 font-mono text-xs text-zinc-200"
-                  >
-                    <option value="draft">draft</option>
-                    <option value="scheduled">scheduled</option>
-                    <option value="published">published</option>
-                    <option value="archived">archived</option>
-                  </select>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(p.assets ?? []).map((a: any) => (
+                        <span
+                          key={a.id}
+                          className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-obsidian px-2 py-0.5 font-mono text-[10px] text-zinc-300"
+                        >
+                          {a.filename}
+                          <button
+                            type="button"
+                            onClick={() => api.adminDeleteAsset(a.id).then(loadData)}
+                            className="text-red-400 hover:text-red-300 ml-1"
+                            title="Remove exhibit"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                    <label className="cursor-pointer rounded border border-zinc-700 bg-obsidian px-2.5 py-1 font-mono text-[10px] text-sky-300 hover:border-sky-500/50">
+                      + Attach Image/File
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf,audio/*"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleUploadAssetToPuzzle(p.id, e.target.files?.[0] ?? null)
+                        }
+                      />
+                    </label>
+                  </div>
                 </div>
               ))}
             </div>
@@ -438,6 +522,21 @@ export function AdminPage() {
                 className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-white"
               />
             </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-zinc-300 mb-1">
+                Question Image / Exhibit (Optional)
+              </label>
+              <input
+                type="file"
+                accept="image/*,application/pdf,audio/*"
+                onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                className="w-full rounded border border-zinc-700 bg-obsidian px-3 py-2 text-xs text-zinc-300 file:mr-3 file:rounded file:border-0 file:bg-zinc-800 file:px-2.5 file:py-1 file:font-mono file:text-xs file:text-sky-300"
+              />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Attach an image (PNG, JPG, WebP), PDF, or audio file to display inside the question.
+              </p>
+            </div>
+
             <button
               type="submit"
               className="w-full rounded bg-amber-500 py-2 font-mono text-xs font-bold text-obsidian hover:bg-amber-400"

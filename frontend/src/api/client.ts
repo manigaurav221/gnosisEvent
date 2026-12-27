@@ -129,6 +129,16 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  adminUploadAsset: (
+    puzzleId: string,
+    payload: { filename: string; mimeType: string; dataBase64: string }
+  ) =>
+    request<{ asset: any }>(`/api/admin/puzzles/${puzzleId}/assets`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteAsset: (assetId: string) =>
+    request<{ ok: boolean }>(`/api/admin/assets/${assetId}`, { method: 'DELETE' }),
   adminGetTeams: () => request<{ teams: any[] }>('/api/admin/teams'),
   adminSetTeamStatus: (id: string, status: 'active' | 'disqualified') =>
     request<{ team: any }>(`/api/admin/teams/${id}/status`, {

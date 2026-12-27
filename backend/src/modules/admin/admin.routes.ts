@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
 import { Router } from 'express';
 import { desc, eq, gte, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -7,6 +9,7 @@ import {
   announcements,
   eventSettings,
   hints,
+  puzzleAssets,
   puzzles,
   puzzleSecrets,
   submissions,
@@ -16,6 +19,7 @@ import {
 } from '../../db/schema.js';
 import { requireAdmin } from '../../middleware/auth.js';
 import { eventBus } from '../../services/eventBus.js';
+import { saveAssetFile } from '../../services/storage.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAdmin);
@@ -55,10 +59,11 @@ const createPuzzleSchema = z.object({
 
 adminRouter.get('/puzzles', async (_req, res, next) => {
   try {
-    const [allPuzzles, allSecrets, allHints] = await Promise.all([
+    const [allPuzzles, allSecrets, allHints, allAssets] = await Promise.all([
       db.select().from(puzzles).orderBy(desc(puzzles.createdAt)),
       db.select().from(puzzleSecrets),
       db.select().from(hints),
+      db.select().from(puzzleAssets),
     ]);
 
     const secretMap = new Map(allSecrets.map((s) => [s.puzzleId, s]));
@@ -68,14 +73,98 @@ adminRouter.get('/puzzles', async (_req, res, next) => {
       list.push(h);
       hintMap.set(h.puzzleId, list);
     }
+    const assetMap = new Map<string, typeof allAssets>();
+    for (const a of allAssets) {
+      const list = assetMap.get(a.puzzleId) ?? [];
+      list.push(a);
+      assetMap.set(a.puzzleId, list);
+    }
 
     res.json({
       puzzles: allPuzzles.map((p) => ({
         ...p,
         secret: secretMap.get(p.id) ?? null,
         hints: hintMap.get(p.id) ?? [],
+        assets: assetMap.get(p.id) ?? [],
       })),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const uploadAssetSchema = z.object({
+  filename: z.string().trim().min(1).max(160),
+  mimeType: z.string().trim().min(3).max(100),
+  dataBase64: z.string().min(1),
+});
+
+adminRouter.post('/puzzles/:id/assets', async (req, res, next) => {
+  try {
+    const puzzleId = String(req.params.id);
+    const [puzzle] = await db.select({ id: puzzles.id }).from(puzzles).where(eq(puzzles.id, puzzleId)).limit(1);
+    if (!puzzle) {
+      res.status(404).json({ error: 'Puzzle not found.' });
+      return;
+    }
+
+    const parsed = uploadAssetSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid asset payload' });
+      return;
+    }
+
+    const { filename, mimeType, dataBase64 } = parsed.data;
+    const cleanBase64 = dataBase64.includes(',') ? dataBase64.split(',')[1] : dataBase64;
+    const buffer = Buffer.from(cleanBase64, 'base64');
+    if (buffer.length === 0 || buffer.length > 7 * 1024 * 1024) {
+      res.status(400).json({ error: 'File must be between 1 byte and 7 MB.' });
+      return;
+    }
+
+    const assetType: 'image' | 'pdf' | 'audio' | 'other' = mimeType.startsWith('image/')
+      ? 'image'
+      : mimeType === 'application/pdf'
+        ? 'pdf'
+        : mimeType.startsWith('audio/')
+          ? 'audio'
+          : 'other';
+
+    const safeName = path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const r2Key = `puzzles/${puzzleId}/${crypto.randomUUID()}-${safeName}`;
+
+    await saveAssetFile(r2Key, buffer, mimeType);
+
+    const [created] = await db
+      .insert(puzzleAssets)
+      .values({
+        puzzleId,
+        type: assetType,
+        r2Key,
+        filename: safeName,
+        mimeType,
+        sizeBytes: buffer.length,
+      })
+      .returning();
+
+    await logAdminAction(req.user!.id, 'asset_upload', 'puzzle', puzzleId, {
+      assetId: created.id,
+      filename: safeName,
+      type: assetType,
+    });
+
+    res.status(201).json({ asset: created });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/assets/:assetId', async (req, res, next) => {
+  try {
+    const assetId = String(req.params.assetId);
+    await db.delete(puzzleAssets).where(eq(puzzleAssets.id, assetId));
+    await logAdminAction(req.user!.id, 'asset_delete', 'puzzle_asset', assetId);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

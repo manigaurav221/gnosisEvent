@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Clock, FileText, Lock } from 'lucide-react';
 import type { PuzzleSummaryDTO } from '@raven/shared';
 import { api, ApiError } from '../api/client';
@@ -9,6 +9,7 @@ import { formatISTDate } from '../utils/formatters';
 
 export function PuzzlesPage() {
   const { user, team, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const [puzzles, setPuzzles] = useState<PuzzleSummaryDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,12 +23,18 @@ export function PuzzlesPage() {
 
     api
       .getPuzzles()
-      .then((res) => setPuzzles(res.puzzles))
+      .then((res) => {
+        if (user.role !== 'admin' && res.puzzles.length === 1) {
+          navigate(`/puzzles/${res.puzzles[0].slug}`, { replace: true });
+          return;
+        }
+        setPuzzles(res.puzzles);
+      })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : 'Failed to load case files.')
       )
       .finally(() => setLoading(false));
-  }, [user, authLoading]);
+  }, [user, authLoading, navigate]);
 
   if (authLoading || loading) {
     return (
@@ -91,10 +98,26 @@ export function PuzzlesPage() {
       {error && <ErrorBanner message={error} />}
 
       {puzzles.length === 0 ? (
-        <EmptyState
-          title="No Case Files Released"
-          description="No puzzles are available yet. Check the event schedule or announcements for the next drop."
-        />
+        <div className="space-y-4">
+          <EmptyState
+            title={user.role === 'admin' ? 'No Case Files Released' : 'All Active Case Files Solved'}
+            description={
+              user.role === 'admin'
+                ? 'No puzzles are available yet. Create or publish puzzles in the Admin Console.'
+                : 'Your squad has solved every currently released question. Check the live leaderboard for your ranking.'
+            }
+          />
+          {user.role !== 'admin' && (
+            <div className="text-center">
+              <Link
+                to="/leaderboard"
+                className="inline-block rounded bg-sky-500 px-5 py-2 font-mono text-sm font-semibold text-obsidian hover:bg-sky-400"
+              >
+                View Live Leaderboard
+              </Link>
+            </div>
+          )}
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {puzzles.map((p) => {
