@@ -27,6 +27,11 @@ const envSchema = z.object({
   R2_ACCESS_KEY_ID: z.string().optional().default(''),
   R2_SECRET_ACCESS_KEY: z.string().optional().default(''),
   R2_BUCKET_NAME: z.string().default('raven-assets'),
+  AWS_ENDPOINT_URL_S3: z.string().optional().default(''),
+  AWS_REGION: z.string().optional().default('auto'),
+  AWS_ACCESS_KEY_ID: z.string().optional().default(''),
+  AWS_SECRET_ACCESS_KEY: z.string().optional().default(''),
+  S3_BUCKET_NAME: z.string().default('uploads'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -35,15 +40,25 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+const hasNeonS3Config = Boolean(
+  parsed.data.AWS_ENDPOINT_URL_S3 &&
+    parsed.data.AWS_ACCESS_KEY_ID &&
+    parsed.data.AWS_SECRET_ACCESS_KEY
+);
+
+const hasR2Config = Boolean(
+  parsed.data.R2_ACCOUNT_ID &&
+    parsed.data.R2_ACCESS_KEY_ID &&
+    parsed.data.R2_SECRET_ACCESS_KEY &&
+    parsed.data.R2_BUCKET_NAME
+);
+
 export const env = {
   ...parsed.data,
   allowedDomains: parsed.data.ALLOWED_EMAIL_DOMAINS.split(',')
     .map((d) => d.trim().toLowerCase())
     .filter(Boolean),
-  hasR2Config: Boolean(
-    parsed.data.R2_ACCOUNT_ID &&
-      parsed.data.R2_ACCESS_KEY_ID &&
-      parsed.data.R2_SECRET_ACCESS_KEY &&
-      parsed.data.R2_BUCKET_NAME
-  ),
+  hasNeonS3Config,
+  hasR2Config,
+  hasObjectStorage: hasNeonS3Config || hasR2Config,
 };

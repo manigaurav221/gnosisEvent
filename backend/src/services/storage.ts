@@ -5,16 +5,28 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from '../config/env.js';
 
-const s3Client = env.hasR2Config
+const activeBucket = env.hasNeonS3Config ? env.S3_BUCKET_NAME : env.R2_BUCKET_NAME;
+
+const s3Client = env.hasNeonS3Config
   ? new S3Client({
-      region: 'auto',
-      endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+      region: env.AWS_REGION || 'auto',
+      endpoint: env.AWS_ENDPOINT_URL_S3,
+      forcePathStyle: true,
       credentials: {
-        accessKeyId: env.R2_ACCESS_KEY_ID,
-        secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+        accessKeyId: env.AWS_ACCESS_KEY_ID,
+        secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
       },
     })
-  : null;
+  : env.hasR2Config
+    ? new S3Client({
+        region: 'auto',
+        endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        credentials: {
+          accessKeyId: env.R2_ACCESS_KEY_ID,
+          secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+        },
+      })
+    : null;
 
 const LOCAL_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
 
@@ -25,7 +37,7 @@ export async function getProtectedAssetUrl(
 ): Promise<string> {
   if (s3Client) {
     const command = new GetObjectCommand({
-      Bucket: env.R2_BUCKET_NAME,
+      Bucket: activeBucket,
       Key: r2Key,
     });
     return getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
@@ -63,7 +75,7 @@ export async function saveAssetFile(
   if (s3Client) {
     await s3Client.send(
       new PutObjectCommand({
-        Bucket: env.R2_BUCKET_NAME,
+        Bucket: activeBucket,
         Key: r2Key,
         Body: buffer,
         ContentType: mimeType,
